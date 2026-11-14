@@ -1,0 +1,25 @@
+import logging
+
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.routers import ingest, studies, worklist
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+app = FastAPI(title="Brain MRI Triage Backend", version="0.1.0")
+
+app.include_router(ingest.router)
+app.include_router(studies.router)
+app.include_router(worklist.router)
+
+
+@app.get("/healthz", tags=["health"])
+def healthz(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="database unavailable") from exc
+    return {"status": "ok"}

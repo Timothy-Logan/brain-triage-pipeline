@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.json.key
+service-account*.json
+data/
+*.dcm
+*.jpg
+*.png
+.DS_Store
