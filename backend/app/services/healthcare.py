@@ -80,7 +80,7 @@ def tag_value(metadata: dict, tag: str) -> str | None:
 def store_instance(dicom_bytes: bytes) -> dict:
     url = f"{settings.dicomweb_base}/studies"
     resp = _session().post(
-        url, data=dicom_bytes, headers={"Content-Type": "application/dicom"}, timeout=60
+        url, data=dicom_bytes, headers={"Content-Type": "application/dicom", "Accept": "application/dicom+json"}, timeout=60
     )
     resp.raise_for_status()
     return resp.json() if resp.content else {}
