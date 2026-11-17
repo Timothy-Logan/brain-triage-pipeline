@@ -1,0 +1,30 @@
+{
+  "displayName": "Triage queue backed up",
+  "documentation": {
+    "content": "/health/queue is returning 503: images are piling up waiting for model results (too many pending, or the oldest is too old).\n\nDetails: curl -s -H \"Authorization: Bearer $(gcloud auth print-identity-token)\" https://triage-backend-1055320985255.us-central1.run.app/health/queue\nLikely causes: model service down, model failing to post results, or an ingest spike.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "Queue check failing",
+      "conditionThreshold": {
+        "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"cloud_run_revision\" AND metric.label.check_id=\"triage-queue-uRKNXwHTLcA\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "600s",
+            "perSeriesAligner": "ALIGN_NEXT_OLDER",
+            "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+            "groupByFields": ["resource.label.*"]
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 1,
+        "duration": "300s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "1800s" },
+  "notificationChannels": ["projects/brain-mri-triage-dc26/notificationChannels/1575084827202037956"]
+}

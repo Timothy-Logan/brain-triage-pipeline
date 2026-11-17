@@ -1,0 +1,30 @@
+{
+  "displayName": "Triage backend heartbeat down",
+  "documentation": {
+    "content": "The /health check is failing from 2+ regions. Backend or Postgres is down.\n\nCheck: gcloud run services logs read triage-backend --region us-central1 --limit 50\nVM: gcloud compute instances describe triage-db --zone us-central1-a --format='value(status)'",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "Heartbeat failing",
+      "conditionThreshold": {
+        "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"cloud_run_revision\" AND metric.label.check_id=\"triage-heartbeat-6u3fNv6jxjc\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "600s",
+            "perSeriesAligner": "ALIGN_NEXT_OLDER",
+            "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+            "groupByFields": ["resource.label.*"]
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 1,
+        "duration": "300s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "1800s" },
+  "notificationChannels": ["projects/brain-mri-triage-dc26/notificationChannels/1575084827202037956"]
+}
