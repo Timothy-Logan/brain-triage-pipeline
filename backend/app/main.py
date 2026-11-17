@@ -16,7 +16,7 @@ app.include_router(studies.router)
 app.include_router(worklist.router)
 
 
-@app.get("/healthz", tags=["health"])
+@app.get("/health", tags=["health"])
 def healthz(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
