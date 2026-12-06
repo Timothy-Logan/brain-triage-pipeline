@@ -48,9 +48,12 @@ def get_study(study_id: int, db: Session = Depends(get_db)):
 def get_image(study_id: int, db: Session = Depends(get_db)):
     """Raw DICOM bytes."""
     study = _get_study(db, study_id)
-    if study.image_data is None:
-        raise HTTPException(status_code=410, detail="image purged from temp storage")
-    return Response(content=study.image_data, media_type="application/dicom")
+    try:
+        data = pipeline._image_bytes(db, study)  # re-fetches from the DICOM store if purged
+    except Exception as exc:
+        log.exception("Could not load image for study id %s", study_id)
+        raise HTTPException(status_code=502, detail="image unavailable") from exc
+    return Response(content=data, media_type="application/dicom")
 
 
 @router.post("/{study_id}/inference", response_model=ReportOut)

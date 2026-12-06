@@ -1,0 +1,8 @@
+streamlit
+pandas
+altair
+pillow
+numpy
+pydicom
+requests
+google-auth
