@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
@@ -13,7 +14,7 @@ log = logging.getLogger(__name__)
 IMAGE_TTL = timedelta(hours=24)
 
 
-def ingest_instance(db: Session, ref: healthcare.InstanceRef) -> Study:
+def ingest_instance(db: Session, ref: healthcare.InstanceRef, notified_at: datetime | None = None) -> Study:
     """Pull a new instance from the DICOM store into the temp DB. Idempotent."""
     existing = db.scalar(select(Study).where(Study.instance_uid == ref.instance_uid))
     if existing:
@@ -32,6 +33,7 @@ def ingest_instance(db: Session, ref: healthcare.InstanceRef) -> Study:
         patient_name=healthcare.tag_value(metadata, "00100010"),
         modality=healthcare.tag_value(metadata, "00080060"),
         status=StudyStatus.received,
+        notified_at=notified_at,
         image_data=dicom_bytes,
         expires_at=datetime.now(timezone.utc) + IMAGE_TTL,
     )
@@ -64,7 +66,9 @@ def run_inference(db: Session, study: Study, rerun: bool = False) -> Report:
     db.commit()
 
     try:
+        t0 = time.perf_counter()
         result = model_client.predict(image)
+        latency_ms = int((time.perf_counter() - t0) * 1000)
     except Exception as exc:
         # Back to the queue so the backlog alert sees it; error shown in the UI
         study.status = StudyStatus.received
@@ -72,10 +76,12 @@ def run_inference(db: Session, study: Study, rerun: bool = False) -> Report:
         db.commit()
         raise
 
-    return record_inference(db, study, result, replace=rerun)
+    return record_inference(db, study, result, replace=rerun, latency_ms=latency_ms)
 
 
-def record_inference(db: Session, study: Study, result: InferenceIn, replace: bool = False) -> Report:
+def record_inference(
+    db: Session, study: Study, result: InferenceIn, replace: bool = False, latency_ms: int | None = None
+) -> Report:
     """Store model output, score it, write the report, send ORU, queue for radiologists."""
     if study.report and not replace:
         return study.report
@@ -94,6 +100,7 @@ def record_inference(db: Session, study: Study, result: InferenceIn, replace: bo
             predicted_class=result.predicted_class,
             probabilities=result.probabilities,
             confidence=result.confidence,
+            latency_ms=latency_ms,
         )
     )
     study.status = StudyStatus.inferred

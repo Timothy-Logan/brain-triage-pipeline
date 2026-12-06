@@ -31,6 +31,7 @@ class InferenceIn(BaseModel):
 # ---------- Read models ----------
 
 class InferenceOut(InferenceIn):
+    latency_ms: int | None = None
     model_config = ConfigDict(from_attributes=True)
     created_at: datetime
 
@@ -62,6 +63,7 @@ class StudyOut(BaseModel):
     modality: str | None
     status: StudyStatus
     error: str | None
+    notified_at: datetime | None = None
     received_at: datetime
 
 

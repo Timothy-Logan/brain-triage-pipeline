@@ -345,3 +345,38 @@ def hl7_for(study: dict) -> str | None:
         f"OBX|2|NM|AI-CONF^Confidence||{score:.2f}||||||F",
         f"OBX|3|ST|AI-PRIO^Priority||{'URGENT' if flagged else 'ROUTINE'}||||||F",
     ])
+
+
+# --------------------------------------------------------------------------- demo + system internals
+DEMO_CLASSES = ["random", "glioma", "meningioma", "notumor", "pituitary"]
+
+
+def demo_send(label: str, count: int) -> list[dict]:
+    resp = _call("POST", "/demo/send", json={"label": label, "count": count}, timeout=120)
+    resp.raise_for_status()
+    st.cache_data.clear()
+    return resp.json()["sent"]
+
+
+def demo_results() -> dict:
+    return _get_json("/demo/results") or {"scored": 0, "correct": 0, "accuracy": None, "cases": []}
+
+
+def demo_reset() -> dict:
+    resp = _call("POST", "/demo/reset")
+    resp.raise_for_status()
+    st.cache_data.clear()
+    return resp.json()
+
+
+def get_system() -> dict | None:
+    """Component status, queue, timing and DB snapshot. Also wakes the model up."""
+    return _get_json("/demo/system", timeout=90)
+
+
+def get_dicom_tags(study_id: str) -> list[dict]:
+    return _get_json(f"/demo/studies/{_api_id(study_id)}/dicom-tags") or []
+
+
+def get_hl7_pair(study_id: str) -> dict:
+    return _get_json(f"/demo/studies/{_api_id(study_id)}/hl7", timeout=45) or {}

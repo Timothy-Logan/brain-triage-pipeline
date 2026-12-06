@@ -50,6 +50,7 @@ class Study(Base):
     image_data: Mapped[bytes | None] = mapped_column(LargeBinary)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     inference: Mapped["Inference | None"] = relationship(back_populates="study", uselist=False)
@@ -66,6 +67,7 @@ class Inference(Base):
     predicted_class: Mapped[str] = mapped_column(String(32))
     probabilities: Mapped[dict] = mapped_column(JSONB)
     confidence: Mapped[float] = mapped_column(Float)
+    latency_ms: Mapped[int | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     study: Mapped[Study] = relationship(back_populates="inference")
@@ -106,3 +108,14 @@ class WorklistItem(Base):
     study: Mapped[Study] = relationship(back_populates="worklist_item")
 
     __table_args__ = (Index("ix_worklist_status_urgency", "status", urgency_score.desc()),)
+
+
+class DemoCase(Base):
+    """Ground truth for demo studies. Never sent to the model or stored in the DICOM."""
+
+    __tablename__ = "demo_cases"
+
+    accession_number: Mapped[str] = mapped_column(String(64), primary_key=True)
+    true_label: Mapped[str] = mapped_column(String(32))
+    source_file: Mapped[str] = mapped_column(String(256))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

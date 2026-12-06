@@ -33,7 +33,7 @@ def dicom_notification(push: PubSubPush, db: Session = Depends(get_db)):
         return Response(status_code=204)
 
     try:
-        study = pipeline.ingest_instance(db, ref)
+        study = pipeline.ingest_instance(db, ref, notified_at=push.message.publishTime)
     except Exception as exc:
         log.exception("Ingest failed for %s", ref.instance_uid)
         raise HTTPException(status_code=500, detail="ingest failed") from exc

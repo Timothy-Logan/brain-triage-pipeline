@@ -9,3 +9,4 @@ data/
 *.jpg
 *.png
 .DS_Store
+!backend/demo_images/**/*.jpg

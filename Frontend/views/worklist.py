@@ -50,7 +50,7 @@ def act(w, action):
         return
     try:
         data.worklist_action(w["item_id"], action, me)
-        st.toast(f"{action.capitalize()}ed {w['study_id']}")
+        st.toast(f"{ {'claim': 'Claimed', 'release': 'Released', 'complete': 'Completed'}[action]} {w['study_id']}")
     except Exception as e:  # noqa: BLE001
         st.toast(f"{action.capitalize()} failed: {e}")
 

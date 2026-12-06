@@ -42,3 +42,23 @@ def predict(dicom_bytes: bytes) -> InferenceIn:
     )
     resp.raise_for_status()
     return InferenceIn.model_validate(resp.json())
+
+
+def health() -> dict:
+    """Ping the model service. A cold start can take ~20 s."""
+    if not enabled():
+        return {"ok": False, "detail": "MODEL_URL not set"}
+    import time
+
+    start = time.perf_counter()
+    try:
+        resp = requests.get(
+            f"{settings.model_url.rstrip('/')}/health",
+            headers={"Authorization": f"Bearer {_token()}"},
+            timeout=60,
+        )
+        ms = int((time.perf_counter() - start) * 1000)
+        body = resp.json() if resp.ok else {}
+        return {"ok": resp.ok, "ms": ms, "model_version": body.get("model_version"), "detail": f"HTTP {resp.status_code}"}
+    except Exception as exc:
+        return {"ok": False, "ms": int((time.perf_counter() - start) * 1000), "detail": str(exc)[:200]}

@@ -12,6 +12,7 @@ RUN pip install -r requirements.txt
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini .
+COPY demo_images ./demo_images
 
 RUN useradd --create-home appuser
 USER appuser
