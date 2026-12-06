@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", protected_namespaces=())
 
     # Database
     database_url: str = "postgresql+psycopg://triage:password@localhost:5432/triage"
@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     healthcare_dataset: str = "brain-mri-dataset"
     dicom_store: str = "brain-mri-dicom"
     hl7v2_store: str = "brain-mri-hl7v2"
+
+    # Model service (empty = not connected; images wait in the queue)
+    model_url: str = ""
+    model_timeout_seconds: int = 90
 
     @property
     def dataset_path(self) -> str:

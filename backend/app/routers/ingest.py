@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.schemas import PubSubPush
-from app.services import healthcare, pipeline
+from app.services import healthcare, model_client, pipeline
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/pubsub", tags=["ingest"])
@@ -33,9 +33,16 @@ def dicom_notification(push: PubSubPush, db: Session = Depends(get_db)):
         return Response(status_code=204)
 
     try:
-        pipeline.ingest_instance(db, ref)
+        study = pipeline.ingest_instance(db, ref)
     except Exception as exc:
         log.exception("Ingest failed for %s", ref.instance_uid)
         raise HTTPException(status_code=500, detail="ingest failed") from exc
+
+    if model_client.enabled():
+        try:
+            pipeline.run_inference(db, study)
+        except Exception as exc:
+            log.exception("Inference failed for study id %s, Pub/Sub will retry", study.id)
+            raise HTTPException(status_code=500, detail="inference failed") from exc
 
     return Response(status_code=204)

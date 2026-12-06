@@ -81,6 +81,7 @@ class Report(Base):
     findings: Mapped[str] = mapped_column(Text)
     impression: Mapped[str] = mapped_column(Text)
     hl7_message_name: Mapped[str | None] = mapped_column(String(256))
+    hl7_message: Mapped[str | None] = mapped_column(Text)
     radiologist_notes: Mapped[str | None] = mapped_column(Text)
     signed_off_by: Mapped[str | None] = mapped_column(String(128))
     signed_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

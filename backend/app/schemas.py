@@ -42,6 +42,7 @@ class ReportOut(BaseModel):
     urgency_level: str
     findings: str
     impression: str
+    hl7_message: str | None = None
     radiologist_notes: str | None
     signed_off_by: str | None
     signed_off_at: datetime | None
