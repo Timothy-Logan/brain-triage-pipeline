@@ -55,6 +55,34 @@ def act(w, action):
         st.toast(f"{action.capitalize()} failed: {e}")
 
 
+READS = {"glioma": "Glioma", "meningioma": "Meningioma", "pituitary": "Pituitary tumor", "notumor": "No tumor"}
+completing = next((w for w in items if w["item_id"] == st.session_state.get("completing")), None)
+if completing:
+    with st.container(border=True, key="card_worklist_signoff"):
+        st.markdown(f"<div class='t' style='font-size:16px'>Sign off {ui.esc(completing['study_id'])} · "
+                    f"{ui.esc(completing['patient'])}</div><div class='d' style='margin-bottom:8px'>AI result: "
+                    f"{ui.esc(completing['ai'])}. Record your read; it's compared with the model on the "
+                    f"Model decisions page.</div>", unsafe_allow_html=True)
+        r1, r2 = st.columns([1, 2])
+        options = list(READS)
+        default = options.index(completing["predicted_class"]) if completing.get("predicted_class") in options else 0
+        read = r1.selectbox("Your read", options, index=default, format_func=READS.get)
+        notes = r2.text_input("Notes (optional)")
+        b1, b2, _ = st.columns([1, 1, 3])
+        if b1.button("Confirm sign-off", key="complete_confirm", width="stretch"):
+            try:
+                data.worklist_action(completing["item_id"], "complete", me, label=read, notes=notes)
+                agree = "agrees with" if read == completing.get("predicted_class") else "disagrees with"
+                st.toast(f"Completed {completing['study_id']} · your read {agree} the AI")
+                st.session_state.completing = None
+                st.rerun()
+            except Exception as e:  # noqa: BLE001
+                st.error(f"Sign-off failed: {e}")
+        if b2.button("Cancel", key="signoff_cancel", width="stretch"):
+            st.session_state.completing = None
+            st.rerun()
+
+
 W = [0.8, 1.3, 1.1, 2.4, 0.7, 1.1, 2.4]
 with st.container(border=True, key="card_worklist_1"):
     head = st.columns(W, vertical_alignment="center")
@@ -92,7 +120,7 @@ with st.container(border=True, key="card_worklist_1"):
             if a[1].button("Release", key=f"release_{w['item_id']}", width="stretch"):
                 act(w, "release"); st.rerun()  # noqa: E702
             if a[2].button("Complete", key=f"complete_{w['item_id']}", width="stretch"):
-                act(w, "complete"); st.rerun()  # noqa: E702
+                st.session_state.completing = w["item_id"]; st.rerun()  # noqa: E702
 
 st.markdown("<div class='muted' style='margin-top:12px'>Claim → POST /worklist/{item_id}/claim · Release → /release · "
             "Complete → /complete</div>", unsafe_allow_html=True)

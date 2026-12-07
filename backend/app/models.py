@@ -2,6 +2,7 @@ import enum
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum,
     Float,
@@ -87,6 +88,8 @@ class Report(Base):
     radiologist_notes: Mapped[str | None] = mapped_column(Text)
     signed_off_by: Mapped[str | None] = mapped_column(String(128))
     signed_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    radiologist_label: Mapped[str | None] = mapped_column(String(32))
+    radiologist_agrees: Mapped[bool | None] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     study: Mapped[Study] = relationship(back_populates="report")

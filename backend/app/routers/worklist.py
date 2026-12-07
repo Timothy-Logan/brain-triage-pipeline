@@ -80,6 +80,10 @@ def complete(item_id: int, body: SignOffIn, db: Session = Depends(get_db)):
         rpt.radiologist_notes = body.notes
         rpt.signed_off_by = body.radiologist
         rpt.signed_off_at = datetime.now(timezone.utc)
+        if body.label:
+            rpt.radiologist_label = body.label
+            predicted = item.study.inference.predicted_class if item.study.inference else None
+            rpt.radiologist_agrees = (predicted == body.label) if predicted else None
     item.status = WorklistStatus.completed
     db.commit()
     return _entry(item)

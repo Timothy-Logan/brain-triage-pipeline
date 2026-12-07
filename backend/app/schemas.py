@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -47,6 +48,8 @@ class ReportOut(BaseModel):
     radiologist_notes: str | None
     signed_off_by: str | None
     signed_off_at: datetime | None
+    radiologist_label: str | None = None
+    radiologist_agrees: bool | None = None
     created_at: datetime
 
 
@@ -93,3 +96,4 @@ class ClaimIn(BaseModel):
 class SignOffIn(BaseModel):
     radiologist: str
     notes: str | None = None
+    label: Literal["glioma", "meningioma", "pituitary", "notumor"] | None = None

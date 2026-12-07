@@ -159,6 +159,9 @@ def _to_study(s: dict) -> dict:
         "model": inf["model_version"] if inf else None,
         "urgency": rpt["urgency_score"] if rpt else None,
         "boxes": [],
+        "radiologist_label": rpt.get("radiologist_label") if rpt else None,
+        "radiologist_agrees": rpt.get("radiologist_agrees") if rpt else None,
+        "signed_off_by": rpt.get("signed_off_by") if rpt else None,
         "stage_times": stage_times,
     }
 
@@ -264,6 +267,7 @@ def get_worklist() -> list[dict]:
             "sequence": SEQUENCE,
             "ai": study.get("result", ""),
             "ai_kind": kind,
+            "predicted_class": cls,
             "waiting": _waiting(_ts(w["created_at"])),
             "claimed_by": w.get("assigned_to"),
             "status": "completed" if w["status"] == "completed" else "open",
@@ -273,13 +277,14 @@ def get_worklist() -> list[dict]:
     return items
 
 
-def worklist_action(item_id: str, action: str, user: str) -> dict:
+def worklist_action(item_id: str, action: str, user: str, label: str | None = None, notes: str | None = None) -> dict:
     """action is 'claim', 'release' or 'complete'."""
     if action not in {"claim", "release", "complete"}:
         raise ValueError(f"unknown action {action}")
     body = {"radiologist": user}
     if action == "complete":
-        body["notes"] = None
+        body["notes"] = notes or None
+        body["label"] = label
     resp = _call("POST", f"/worklist/{item_id}/{action}", json=body)
     if resp.status_code == 409:
         raise RuntimeError(resp.json().get("detail", "conflict"))
