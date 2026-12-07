@@ -62,8 +62,13 @@ with img_col:
     with st.container(border=True, key="card_task_detail_1"):
         h1, h2 = st.columns([1, 1], vertical_alignment="center")
         h1.markdown("<div class='t' style='font-size:16px'>Image</div>", unsafe_allow_html=True)
-        overlay = h2.checkbox("Show model overlay", value=True)
+        overlay = h2.checkbox("Show AI heatmap", value=True, help="Regions that most changed the model's score when hidden (occlusion sensitivity). Shows what the model relied on, not a tumor outline.")
         raw = data.get_image_bytes(study["id"])
+        if overlay and study.get("findings") is not None:
+            with st.spinner("Computing heatmap…"):
+                heat = data.get_heatmap(study["id"])
+            if heat:
+                raw = heat
         if raw:
             img = Image.open(io.BytesIO(raw)).convert("RGB")
             boxes = study.get("boxes") or []

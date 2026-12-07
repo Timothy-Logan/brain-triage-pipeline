@@ -31,7 +31,7 @@ last_error: str | None = None
 
 FINDING_NAMES = {"glioma": "Glioma", "meningioma": "Meningioma", "pituitary": "Pituitary tumor"}
 PRIORITY = {"critical": "STAT", "high": "Urgent", "medium": "Routine", "low": "Routine"}
-SEQUENCE = "T1 axial"
+SEQUENCE = "T1 MRI"
 
 
 class NotConnected(Exception):
@@ -380,3 +380,20 @@ def get_dicom_tags(study_id: str) -> list[dict]:
 
 def get_hl7_pair(study_id: str) -> dict:
     return _get_json(f"/demo/studies/{_api_id(study_id)}/hl7", timeout=45) or {}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _heatmap_cached(study_id: str) -> bytes:
+    resp = _call("GET", f"/studies/{_api_id(study_id)}/heatmap", timeout=120)
+    resp.raise_for_status()
+    return resp.content
+
+
+def get_heatmap(study_id: str) -> bytes | None:
+    """PNG of the scan with the regions that drove the prediction highlighted."""
+    global last_error
+    try:
+        return _heatmap_cached(study_id)
+    except Exception as exc:  # noqa: BLE001
+        last_error = f"Heatmap unavailable for {study_id}: {exc}"
+        return None

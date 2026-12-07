@@ -62,3 +62,17 @@ def health() -> dict:
         return {"ok": resp.ok, "ms": ms, "model_version": body.get("model_version"), "detail": f"HTTP {resp.status_code}"}
     except Exception as exc:
         return {"ok": False, "ms": int((time.perf_counter() - start) * 1000), "detail": str(exc)[:200]}
+
+
+def explain(dicom_bytes: bytes) -> bytes:
+    """Occlusion heatmap PNG for the predicted class."""
+    if not enabled():
+        raise ModelNotConfigured("MODEL_URL is not set")
+    resp = requests.post(
+        f"{settings.model_url.rstrip('/')}/explain",
+        data=dicom_bytes,
+        headers={"Content-Type": "application/dicom", "Authorization": f"Bearer {_token()}"},
+        timeout=settings.model_timeout_seconds,
+    )
+    resp.raise_for_status()
+    return resp.content
