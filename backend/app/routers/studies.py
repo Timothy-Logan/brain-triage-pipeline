@@ -103,16 +103,3 @@ def infer_pending(limit: int = 25, db: Session = Depends(get_db)):
 def purge(db: Session = Depends(get_db)):
     """Clear expired images from temp storage (called daily by Cloud Scheduler)."""
     return {"purged": pipeline.purge_expired_images(db)}
-
-
-@router.get("/{study_id}/heatmap")
-def heatmap(study_id: int, db: Session = Depends(get_db)):
-    """PNG showing which regions drove the model's prediction (occlusion sensitivity)."""
-    _require_model()
-    study = _get_study(db, study_id)
-    try:
-        png = model_client.explain(pipeline._image_bytes(db, study))
-    except Exception as exc:
-        log.exception("Heatmap failed for study id %s", study_id)
-        raise HTTPException(status_code=502, detail=f"heatmap failed: {exc}") from exc
-    return Response(content=png, media_type="image/png")

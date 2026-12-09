@@ -158,7 +158,6 @@ def _to_study(s: dict) -> dict:
         "hl7": (rpt.get("hl7_message") or "").replace("\r", "\n") or None if rpt else None,
         "model": inf["model_version"] if inf else None,
         "urgency": rpt["urgency_score"] if rpt else None,
-        "boxes": [],
         "radiologist_label": rpt.get("radiologist_label") if rpt else None,
         "radiologist_agrees": rpt.get("radiologist_agrees") if rpt else None,
         "signed_off_by": rpt.get("signed_off_by") if rpt else None,
@@ -385,20 +384,3 @@ def get_dicom_tags(study_id: str) -> list[dict]:
 
 def get_hl7_pair(study_id: str) -> dict:
     return _get_json(f"/demo/studies/{_api_id(study_id)}/hl7", timeout=45) or {}
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def _heatmap_cached(study_id: str) -> bytes:
-    resp = _call("GET", f"/studies/{_api_id(study_id)}/heatmap", timeout=120)
-    resp.raise_for_status()
-    return resp.content
-
-
-def get_heatmap(study_id: str) -> bytes | None:
-    """PNG of the scan with the regions that drove the prediction highlighted."""
-    global last_error
-    try:
-        return _heatmap_cached(study_id)
-    except Exception as exc:  # noqa: BLE001
-        last_error = f"Heatmap unavailable for {study_id}: {exc}"
-        return None

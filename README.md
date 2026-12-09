@@ -16,7 +16,7 @@ Course project for INFT 41000 (Deploying Artificial Intelligence Systems), Durha
 4. [Cloud components](#4-cloud-components)
 5. [Dataset](#5-dataset)
 6. [The model](#6-the-model)
-7. [Explainability: the AI heatmap](#7-explainability-the-ai-heatmap)
+7. [Explainability: tested and removed](#7-explainability-tested-and-removed)
 8. [Urgency scoring](#8-urgency-scoring)
 9. [AI report and HL7 messaging](#9-ai-report-and-hl7-messaging)
 10. [Radiologist workflow and feedback loop](#10-radiologist-workflow-and-feedback-loop)
@@ -50,7 +50,7 @@ The goal is **prioritization, not diagnosis**. The radiologist still reads every
 4. The model returns probabilities for four classes: glioma, meningioma, pituitary tumor, no tumor.
 5. The backend converts those into an **urgency score (0-100)** and level (critical / high / medium / low), writes a preliminary **AI report**, and sends an **HL7 ORU^R01 result message** back to the Healthcare API.
 6. The study lands on the **radiologist worklist**, highest urgency first.
-7. A radiologist claims the study, reviews the image (with an optional **AI heatmap** showing what the model looked at), records their own read, and signs off.
+7. A radiologist claims the study, reviews the image and the AI's per-class scores, records their own read, and signs off.
 8. The radiologist's read is compared with the model's, producing live **agreement, sensitivity, specificity and a confusion matrix**.
 
 Everything runs serverless on Google Cloud and costs close to nothing at demo volume.
@@ -75,7 +75,7 @@ Everything runs serverless on Google Cloud and costs close to nothing at demo vo
                                    ▼                ▼                              │
                      PostgreSQL 15 on       Cloud Run: triage-model         Cloud Run: triage-ui
                      e2-micro VM            (TensorFlow MobileNetV2,        (Streamlit: worklist,
-                     (studies, results,      /predict, /explain)             monitoring, stats, demo)
+                     (studies, results,      /predict)                       monitoring, stats, demo)
                       worklist, sign-offs)
 
  Cloud Scheduler ──▶ daily image purge      Cloud Monitoring ──▶ uptime checks + email alerts
@@ -184,20 +184,20 @@ The most common confusion is **glioma ↔ meningioma**, which matches what is kn
 | Endpoint | Input | Output |
 |---|---|---|
 | `POST /predict` | raw DICOM bytes | `{predicted_class, probabilities, confidence, model_version}` |
-| `POST /explain` | raw DICOM bytes (`?target=` class, `?raw=true`) | PNG heatmap overlay |
 | `GET /health` | | 200 once the model is loaded |
 
 Inference preprocessing exactly matches training: DICOM pixels → RGB → bilinear resize to 150 × 150 → raw 0-255. The model is loaded once at startup and warmed up with a dummy prediction. Class order (`glioma, meningioma, notumor, pituitary`) matches the alphabetical folder order Keras used during training.
 
-## 7. Explainability: the AI heatmap
+## 7. Explainability: tested and removed
 
-On the study page, **Show AI heatmap** overlays the regions that drove the model's prediction (red = most important).
+We built and tested an **AI heatmap** to show which parts of each scan drove the model's prediction, then removed it from the final system.
 
-**Method: occlusion sensitivity.** The model service covers one 30 × 30 px patch of the image at a time (100 positions, sliding by 12 px), runs all 100 occluded copies through the model, and measures how much the predicted class's score drops for each. Regions where hiding the image hurts the prediction most are what the model relied on. It uses the raw pre-softmax score (logit) so it still works when the model is 100 % confident. The map is blurred, scaled to the image, masked to brain tissue (no colour on the black background) and only the strongest ~65 % of activations are shown. Patches are processed in batches of 20 to stay within 2 GiB of memory.
+- **Grad-CAM** (the standard method) was too coarse: at a 150 × 150 input, MobileNetV2's last layer is only a 5 × 5 grid, and earlier, sharper layers gave noise
+- **Occlusion sensitivity** (hide one patch at a time and measure how much the model's score drops) gave clean maps, but on many scans the important regions were the **skull outline and image edges, not the tumor**. Filling hidden patches with a blurred copy of the image instead of flat grey (to rule out our own method as the cause) gave the same result
 
-**Important caveat for the demo:** the heatmap shows **what the model relied on, not the tumor's outline**. The model was trained on whole-image labels, never told where tumors are, so it can also lean on surrounding context. Outlining tumors would need a segmentation model trained on hand-drawn masks, which this dataset does not include.
+**Finding: shortcut learning.** The Kaggle dataset was assembled from several sources, and each tumor class mostly comes from different hospitals and scanners. The model appears to rely partly on source-specific cues (head framing, skull outline, contrast) rather than only on the tumor. Its 91 % test accuracy therefore likely **overstates** how it would perform on scans from a new hospital.
 
-We first tried **Grad-CAM** (see section 20 for why it was replaced).
+A heatmap that often points away from the tumor would mislead radiologists, so the feature was removed. The finding is a key reason the system keeps every study under radiologist review and measures the model against radiologist sign-offs (section 10). Fixes are listed in section 21.
 
 ## 8. Urgency scoring
 
@@ -293,7 +293,7 @@ Streamlit app ([`Frontend/`](Frontend/)), five pages in the sidebar. All data co
 |---|---|
 | **Monitoring** | Active alerts (failed studies, low-confidence results, unclaimed urgent items), KPIs (in progress, failed, average time to worklist), system health for API, ingest, inference, image store and worklist |
 | **Live tasks** | Every study moving through the pipeline with a 5-stage progress bar (DICOM notification → Image ready → Inference → HL7 report built → On worklist). Auto-refreshes every 5 s, searchable |
-| **Task detail** (click any study) | The MRI with optional AI heatmap, timeline with timestamps per stage, model decision with per-class scores, the full HL7 ORU, buttons to re-run inference, download HL7 and open the worklist |
+| **Task detail** (click any study) | The MRI, timeline with timestamps per stage, model decision with per-class scores, the full HL7 ORU, buttons to re-run inference, download HL7 and open the worklist |
 | **Model decisions & statistics** | Decision breakdown, studies per day, agreement with radiologists, per-class sensitivity/specificity/PPV, AI-vs-radiologist confusion matrix, recent decisions with the radiologist's read |
 | **Radiologist worklist** | Queue with priority badge (STAT / Urgent / Routine), AI result, wait time; claim, release, and sign off with your own read |
 | **Demo & internals** | Class-demo controls and a look inside every component (see below) |
@@ -323,7 +323,7 @@ Clearly labelled as a demo-only view; a real clinical system would never expose 
 2. **Send** 5 random studies. Watch the scoreboard fill in within ~10-20 s and the live accuracy update
 3. **Live tasks:** show studies moving through the five stages
 4. **Radiologist worklist:** point out the STAT/Urgent studies at the top. Claim one
-5. **Task detail:** show the scan, toggle the **AI heatmap**, the model's per-class scores, and the HL7 result
+5. **Task detail:** show the scan, the model's per-class scores, and the HL7 result
 6. **Sign off** with your read (try disagreeing with the AI once)
 7. **Model decisions & statistics:** agreement, sensitivity/specificity and the confusion matrix update
 8. **Demo & internals → Study inspector:** the raw DICOM tags and the HL7 order → result pair
@@ -360,7 +360,6 @@ Backend: FastAPI. Interactive docs at `/docs` (via `gcloud run services proxy tr
 | GET | `/studies?status=` | studies (newest first) with inference and report |
 | GET | `/studies/{id}` | one study with inference and report |
 | GET | `/studies/{id}/image` | DICOM bytes (re-fetched from the DICOM store if purged) |
-| GET | `/studies/{id}/heatmap` | PNG heatmap from the model |
 | POST | `/studies/{id}/infer` | run or re-run the model on a study |
 | POST | `/studies/infer-pending` | process the backlog of studies waiting for a result |
 | POST | `/studies/{id}/inference` | manually post a model result (testing / external models) |
@@ -441,7 +440,7 @@ Avoided on purpose: GKE (cluster fee), Cloud SQL (bills 24/7), GPUs. Expected co
 - **End-to-end pipeline:** verified fully automatic (upload → Healthcare API → Pub/Sub → backend → model → report → HL7 ORU → worklist) with no manual steps. Initial validation run: 10 of 10 test studies classified correctly and ordered correctly by urgency
 - **Latency:** warm model inference well under 1 s per image; a new study reaches the worklist in seconds once the model is warm
 - **Honest miss:** in an early demo run a glioma was classified as meningioma with 98 % confidence, the model's known weak spot. The radiologist review step and feedback statistics are designed to catch and measure exactly this
-- **Explainability:** the occlusion heatmap lands on the tumor for clear cases (e.g. meningioma) and on the broader relevant region for others (e.g. pituitary)
+- **Explainability testing revealed shortcut learning:** occlusion maps showed the model often relies on the skull outline and image edges rather than the tumor (section 7), so real-world accuracy is likely lower than the test score
 
 Live numbers for any demo session appear on the *Demo & internals* scoreboard and the *Model decisions & statistics* page.
 
@@ -452,7 +451,7 @@ Live numbers for any demo session appear on the *Demo & internals* scoreboard an
 - **Class confusion.** Glioma vs meningioma is the weakest distinction; a glioma misread as meningioma would be ranked high instead of critical (still near the top, but not first)
 - **Limited classes.** Only four categories; real brain MRI has many other findings (stroke, hemorrhage, MS) the model cannot recognize and might mislabel as "no tumor"
 - **Bias and generalization.** Unknown patient demographics, scanners and acquisition settings in the dataset; performance could drop on a different hospital's population
-- **Heatmap is not localization.** It shows what influenced the model, not where the tumor is
+- **Shortcut learning.** Explainability testing showed the model often relies on skull outline and framing rather than the tumor, likely because each class in the dataset comes mostly from different sources (section 7)
 - **Automation bias.** Pre-filling the sign-off form with the AI's answer is convenient but can nudge radiologists to agree. A production version should consider hiding the AI label until the radiologist commits a read
 - **Human in the loop.** The system only reorders the queue and drafts a preliminary report; every study is still read and signed off by a radiologist, and the report carries an explicit not-a-diagnosis disclaimer
 - **Regulatory.** A real deployment would be a medical device (Health Canada / FDA) requiring clinical validation, PHIPA/HIPAA-compliant data handling, and ongoing post-market monitoring (which the feedback loop is a starting point for)
@@ -467,8 +466,9 @@ Live numbers for any demo session appear on the *Demo & internals* scoreboard an
 | Upload succeeded but the client crashed | DICOM STOW returns XML by default | request `application/dicom+json` |
 | Old studies showed no image in the UI | temp copy purged after 24 h | backend re-fetches from the DICOM store (the permanent copy) |
 | Pub/Sub could retry while inference was still running | 60 s ack deadline vs ~40 s model cold start | raised ack deadline to 300 s |
-| **Grad-CAM heatmap was unusable** | at 150 × 150 input, MobileNetV2's last layer is a 5 × 5 grid (one big blob); earlier layers are sharper but not class-specific (hotspot landed outside the head) | switched to **occlusion sensitivity**, which only uses the model's output and gives a clear, explainable map |
+| **Grad-CAM heatmap was unusable** | at 150 × 150 input, MobileNetV2's last layer is a 5 × 5 grid (one big blob); earlier layers are sharper but not class-specific (hotspot landed outside the head) | switched to **occlusion sensitivity**, which only uses the model's output |
 | Model container crashed computing the heatmap | 100 occluded images at once needed ~2.6 GB (limit 2 GiB) | process in batches of 20 |
+| **Heatmap pointed at the skull, not the tumor** | the model learned dataset shortcuts (see section 7) | removed the heatmap from the product and documented the finding |
 | Late-arriving model and UI from teammates | parallel development | a fixed REST contract (`/predict` in, JSON out; `data.py` hooks in the UI) meant each part plugged in without rework |
 
 ## 21. Future work
@@ -478,7 +478,7 @@ Planned as a capstone extension:
 - **PACS / RIS integration:** DICOM C-STORE from a real modality or PACS, worklist results pushed back to a RIS
 - **Order reconciliation:** consume HL7 orders, match them to images, alert on images with no order and vice versa
 - **FHIR:** write results as FHIR `DiagnosticReport` resources alongside HL7
-- **Better model:** full 3D series, more finding types, a segmentation model for true tumor outlines, confidence calibration
+- **Better model:** skull stripping and cropping to the brain before training, balancing data sources across classes, testing on images from a different source than training, full 3D series, more finding types, a segmentation model for true tumor outlines, confidence calibration, then bringing back an explainability view once the model focuses on the right regions
 - **Retraining from feedback:** use radiologist sign-offs to monitor drift and retrain
 - **Production hardening:** real sign-in (SSO) and audit log, CI/CD with GitHub Actions, Pub/Sub dead-letter topic, STAT notifications to on-call radiologists
 
@@ -548,7 +548,7 @@ backend/                      FastAPI service (Cloud Run: triage-backend)
   app/
     main.py, config.py, db.py, models.py, schemas.py
     routers/   ingest.py      Pub/Sub push endpoint
-               studies.py     studies, images, inference, heatmap, purge
+               studies.py     studies, images, inference, purge
                worklist.py    claim / release / sign-off
                monitoring.py  /health/queue
                demo.py        demo + system internals
@@ -561,7 +561,7 @@ backend/                      FastAPI service (Cloud Run: triage-backend)
   demo_images/                40 Testing images (10 per class) for the demo sender
   migrations/                 Alembic schema history
 model/                        TensorFlow model service (Cloud Run: triage-model)
-  app.py                      /predict, /explain (occlusion heatmap), /health
+  app.py                      /predict, /health
   brain_tumor_mobilenetv2_model.keras
 Frontend/                     Streamlit UI (Cloud Run: triage-ui)
   app.py, ui.py, data.py      navigation, styling, backend API hooks

@@ -1,7 +1,7 @@
 import io
 
 import streamlit as st
-from PIL import Image, ImageDraw
+from PIL import Image
 
 import data
 import ui
@@ -60,23 +60,10 @@ if study["status"] == "Failed":
 img_col, res_col = st.columns([1.9, 1], gap="medium")
 with img_col:
     with st.container(border=True, key="card_task_detail_1"):
-        h1, h2 = st.columns([1, 1], vertical_alignment="center")
-        h1.markdown("<div class='t' style='font-size:16px'>Image</div>", unsafe_allow_html=True)
-        overlay = h2.checkbox("Show AI heatmap", value=True, help="Regions that most changed the model's score when hidden (occlusion sensitivity). Shows what the model relied on, not a tumor outline.")
+        st.markdown("<div class='t' style='font-size:16px'>Image</div>", unsafe_allow_html=True)
         raw = data.get_image_bytes(study["id"])
-        if overlay and study.get("findings") is not None:
-            with st.spinner("Computing heatmap…"):
-                heat = data.get_heatmap(study["id"])
-            if heat:
-                raw = heat
         if raw:
             img = Image.open(io.BytesIO(raw)).convert("RGB")
-            boxes = study.get("boxes") or []
-            if overlay and boxes:  # expects [{"x":..,"y":..,"w":..,"h":..,"label":..}] in image pixels
-                d = ImageDraw.Draw(img)
-                for b in boxes:
-                    d.rectangle([b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]], outline="#F59E0B", width=3)
-                    d.text((b["x"], b["y"] - 14), str(b.get("label", "")), fill="#F59E0B")
             st.image(img, width="stretch")
         else:
             st.markdown("<div style='height:420px;background:#0B0F14;border-radius:8px;display:flex;align-items:center;"
