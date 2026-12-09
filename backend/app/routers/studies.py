@@ -70,6 +70,8 @@ def infer(study_id: int, db: Session = Depends(get_db)):
     """Run (or re-run) the model on one study. Replaces any existing result."""
     _require_model()
     study = _get_study(db, study_id)
+    if study.status == StudyStatus.failed:
+        raise HTTPException(status_code=409, detail=study.error or "study failed the input check")
     try:
         return pipeline.run_inference(db, study, rerun=True)
     except Exception as exc:

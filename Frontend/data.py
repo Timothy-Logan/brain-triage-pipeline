@@ -117,7 +117,7 @@ def _to_study(s: dict) -> dict:
     if status_api == "reported":
         status, stage = "Completed", 5
     elif status_api == "failed" or (status_api == "received" and error):
-        status, stage = "Failed", 3
+        status, stage = "Failed", 2 if (error or "").startswith("Input check failed") else 3
     elif status_api == "processing":
         status, stage = "In progress", 3
     elif status_api == "inferred":
@@ -353,6 +353,20 @@ def hl7_for(study: dict) -> str | None:
 
 # --------------------------------------------------------------------------- demo + system internals
 DEMO_CLASSES = ["random", "glioma", "meningioma", "notumor", "pituitary"]
+
+
+BAD_INPUTS = {
+    "blank": "Blank image (scanner/export fault)",
+    "wrong_modality": "Wrong modality (CT sent to MRI pipeline)",
+    "too_small": "Tiny 16 x 16 px thumbnail",
+}
+
+
+def demo_send_bad(kind: str) -> dict:
+    resp = _call("POST", "/demo/send-bad", json={"kind": kind}, timeout=60)
+    resp.raise_for_status()
+    st.cache_data.clear()
+    return resp.json()
 
 
 def demo_send(label: str, count: int) -> list[dict]:

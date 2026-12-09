@@ -48,7 +48,10 @@ def _patient() -> dict:
 
 
 def _jpg_to_dicom(jpg: Path, p: dict) -> bytes:
-    pixels = np.asarray(Image.open(jpg).convert("L"), dtype=np.uint8)
+    return _pixels_to_dicom(np.asarray(Image.open(jpg).convert("L"), dtype=np.uint8), p)
+
+
+def _pixels_to_dicom(pixels: np.ndarray, p: dict, modality: str = "MR") -> bytes:
     now = datetime.now(timezone.utc)
 
     meta = FileMetaDataset()
@@ -67,7 +70,7 @@ def _jpg_to_dicom(jpg: Path, p: dict) -> bytes:
     ds.PatientBirthDate = p["birth_date"]
     ds.PatientSex = p["sex"]
     ds.AccessionNumber = p["accession"]
-    ds.Modality = "MR"
+    ds.Modality = modality
     ds.ConversionType = "WSD"
     ds.StudyDescription = "MRI BRAIN"
     ds.SeriesDescription = "AXIAL T1 (converted)"
@@ -122,6 +125,33 @@ def send(db: Session, label: str = "random", count: int = 1) -> list[dict]:
         db.commit()
         sent.append({"accession": p["accession"], "patient": p["patient_name"], "true_label": cls})
     return sent
+
+
+BAD_INPUTS = {
+    "blank": "all-black image (scanner or export fault)",
+    "wrong_modality": "CT scan sent to the MRI pipeline",
+    "too_small": "16 x 16 px thumbnail instead of a full slice",
+}
+
+
+def send_bad(kind: str) -> dict:
+    """Send a deliberately bad study to show the pipeline check rejecting it."""
+    if kind not in BAD_INPUTS:
+        raise ValueError(f"kind must be one of {list(BAD_INPUTS)}")
+    p = _patient()
+    jpg = random.choice(sorted((DEMO_DIR / "notumor").glob("*.jpg")))
+    modality = "MR"
+    if kind == "blank":
+        pixels = np.zeros((512, 512), dtype=np.uint8)
+    elif kind == "wrong_modality":
+        pixels = np.asarray(Image.open(jpg).convert("L"), dtype=np.uint8)
+        modality = "CT"
+    else:
+        pixels = np.asarray(Image.open(jpg).convert("L").resize((16, 16)), dtype=np.uint8)
+
+    healthcare.create_hl7_message(_orm(p))
+    healthcare.store_instance(_pixels_to_dicom(pixels, p, modality))
+    return {"accession": p["accession"], "patient": p["patient_name"], "kind": kind, "description": BAD_INPUTS[kind]}
 
 
 def results(db: Session, limit: int = 100) -> dict:

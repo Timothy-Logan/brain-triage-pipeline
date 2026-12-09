@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import pydicom
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.models import DemoCase, Inference, Report, Study, StudyStatus, WorklistItem
-from app.services import demo, healthcare, model_client, pipeline
+from app.services import demo, healthcare, model_client, pipeline, validation
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/demo", tags=["demo"])
@@ -42,6 +42,29 @@ def send(body: SendIn, db: Session = Depends(get_db)):
     except Exception as exc:
         log.exception("Demo send failed")
         raise HTTPException(status_code=502, detail=f"demo send failed: {exc}") from exc
+
+
+class BadIn(BaseModel):
+    kind: Literal["blank", "wrong_modality", "too_small"] = "blank"
+
+
+@router.post("/send-bad")
+def send_bad(body: BadIn):
+    try:
+        return demo.send_bad(body.kind)
+    except Exception as exc:
+        log.exception("Demo bad send failed")
+        raise HTTPException(status_code=502, detail=f"demo send failed: {exc}") from exc
+
+
+@router.post("/validate")
+async def validate(request: Request):
+    """Run the pipeline input check on an uploaded file. 200 if OK, 422 with the reasons if not."""
+    try:
+        validation.check(await request.body())
+    except validation.InputCheckError as exc:
+        raise HTTPException(status_code=422, detail={"input_check": "failed", "problems": exc.problems}) from exc
+    return {"input_check": "passed"}
 
 
 @router.get("/results")

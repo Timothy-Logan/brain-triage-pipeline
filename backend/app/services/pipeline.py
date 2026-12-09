@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Inference, Report, Study, StudyStatus, WorklistItem
 from app.schemas import InferenceIn
-from app.services import healthcare, model_client, report, urgency
+from app.services import healthcare, model_client, report, urgency, validation
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +24,13 @@ def ingest_instance(db: Session, ref: healthcare.InstanceRef, notified_at: datet
     metadata = healthcare.instance_metadata(ref)
     dicom_bytes = healthcare.retrieve_instance(ref)
 
+    check_error = None
+    try:
+        validation.check(dicom_bytes)
+    except validation.InputCheckError as exc:
+        check_error = f"Input check failed: {exc}"
+        log.warning("PIPELINE CHECK FAILED for instance %s: %s", ref.instance_uid, exc)
+
     study = Study(
         study_uid=ref.study_uid,
         series_uid=ref.series_uid,
@@ -32,14 +39,15 @@ def ingest_instance(db: Session, ref: healthcare.InstanceRef, notified_at: datet
         patient_id=healthcare.tag_value(metadata, "00100020"),
         patient_name=healthcare.tag_value(metadata, "00100010"),
         modality=healthcare.tag_value(metadata, "00080060"),
-        status=StudyStatus.received,
+        status=StudyStatus.failed if check_error else StudyStatus.received,
+        error=check_error,
         notified_at=notified_at,
         image_data=dicom_bytes,
         expires_at=datetime.now(timezone.utc) + IMAGE_TTL,
     )
     db.add(study)
     db.commit()
-    log.info("Ingested instance %s as study id %s", ref.instance_uid, study.id)
+    log.info("Ingested instance %s as study id %s (%s)", ref.instance_uid, study.id, study.status.value)
     return study
 
 
@@ -57,6 +65,8 @@ def _image_bytes(db: Session, study: Study) -> bytes:
 
 def run_inference(db: Session, study: Study, rerun: bool = False) -> Report:
     """Send the study's image to the model service and record the result."""
+    if study.status == StudyStatus.failed:
+        raise ValueError(study.error or "study failed the input check")
     if study.report and not rerun:
         return study.report
 

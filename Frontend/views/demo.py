@@ -38,6 +38,17 @@ with st.container(border=True, key="card_demo_controls"):
     if c5.button("Reset demo", key="purgeopen", width="stretch"):
         st.session_state.confirm_reset = True
 
+    b1, b2, _ = st.columns([2.4, 1.2, 2.4], vertical_alignment="bottom")
+    bad = b1.selectbox("Bad input (pipeline check)", list(data.BAD_INPUTS), format_func=data.BAD_INPUTS.get)
+    if b2.button("Send bad input", width="stretch"):
+        try:
+            with st.spinner("Uploading…"):
+                res = data.demo_send_bad(bad)
+            st.toast(f"Sent {res['accession']}: {res['description']}. "
+                     "The pipeline check should reject it; see Live tasks and Monitoring.")
+        except Exception as e:  # noqa: BLE001
+            st.error(f"Send failed: {e}")
+
     if st.session_state.get("confirm_reset"):
         with st.container(key="purgepanel"):
             t, a, b = st.columns([3, 1, 1], vertical_alignment="center")

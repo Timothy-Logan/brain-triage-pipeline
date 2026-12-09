@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.models import StudyStatus
 from app.schemas import PubSubPush
 from app.services import healthcare, model_client, pipeline
 
@@ -37,6 +38,9 @@ def dicom_notification(push: PubSubPush, db: Session = Depends(get_db)):
     except Exception as exc:
         log.exception("Ingest failed for %s", ref.instance_uid)
         raise HTTPException(status_code=500, detail="ingest failed") from exc
+
+    if study.status == StudyStatus.failed:
+        return Response(status_code=204)  # rejected by the input check: ack, don't retry
 
     if model_client.enabled():
         try:
