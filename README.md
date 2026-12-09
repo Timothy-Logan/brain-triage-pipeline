@@ -8,6 +8,44 @@ Course project for INFT 41000 (Deploying Artificial Intelligence Systems), Durha
 
 ---
 
+## Quick start
+
+### Run the model in a container (3 commands)
+
+Needs Docker. Runs the trained MobileNetV2 model locally on port 8090; no cloud account needed.
+
+```bash
+git clone https://github.com/Timothy-Logan/brain-triage-pipeline.git && cd brain-triage-pipeline
+docker compose up --build -d
+curl -X POST -H "Content-Type: application/dicom" --data-binary @samples/meningioma.dcm http://localhost:8090/predict
+```
+
+Expected response:
+
+```json
+{"predicted_class": "meningioma", "probabilities": {"glioma": 0.0, "meningioma": 0.9999, "notumor": 0.0, "pituitary": 0.0}, "confidence": 0.9999, "model_version": "mobilenetv2-v1"}
+```
+
+The first build takes a few minutes (TensorFlow download). `samples/` holds one synthetic test DICOM per class (`glioma.dcm`, `meningioma.dcm`, `pituitary.dcm`, `notumor.dcm`) plus `bad_blank.dcm` for the input check. Stop with `docker compose down`.
+
+### Run the tests
+
+```bash
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -vv
+```
+
+39 tests, fully offline (in-memory database, fake Google Healthcare API and model), under 1 second. They cover urgency scoring, the AI report and HL7 ORU message, the pipeline input check, the end-to-end pipeline, and the radiologist worklist rules. To see a test catch a mistake, change glioma's weight in `backend/app/services/urgency.py` from `100.0` to `10.0` and run them again: three tests fail.
+
+### Pipeline input check
+
+Every image is checked before it reaches the model (`backend/app/services/validation.py`). An image fails if it is not a readable DICOM, is not an MRI (modality MR), has no pixel data, is a multi-frame series, is smaller than 64 px or larger than 4096 px a side, or is blank. A failed image is marked `failed` with the reason, logged as `PIPELINE CHECK FAILED`, never scored, never put on the worklist, and shown as a critical alert in the UI. Try it:
+
+- **UI:** *Demo & internals → Send bad input* (blank image, CT instead of MRI, or a 16 x 16 thumbnail), then open *Live tasks* or *Monitoring*
+- **API:** `curl -X POST --data-binary @samples/bad_blank.dcm -H "Authorization: Bearer $(gcloud auth print-identity-token)" https://triage-backend-1055320985255.us-central1.run.app/demo/validate` returns `422` with `"problems": ["image is blank or uniform (no usable contrast)"]`
+
+---
+
 ## Table of contents
 
 1. [The problem](#1-the-problem)

@@ -1,5 +1,7 @@
 fastapi
 uvicorn[standard]
-tensorflow-cpu
+# CPU TensorFlow: x86 (Cloud Run) uses tensorflow-cpu; ARM (Apple Silicon Docker) uses tensorflow, which is CPU-only there
+tensorflow-cpu; platform_machine == "x86_64"
+tensorflow; platform_machine != "x86_64"
 pydicom
 numpy

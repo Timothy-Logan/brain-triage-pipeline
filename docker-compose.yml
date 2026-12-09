@@ -1,0 +1,17 @@
+# Run the model service locally:  docker compose up --build -d
+# Then:  curl -X POST -H "Content-Type: application/dicom" --data-binary @samples/meningioma.dcm http://localhost:8090/predict
+services:
+  model:
+    build: ./model
+    image: brain-triage-model:local
+    ports:
+      - "8090:8080"
+    environment:
+      PORT: "8080"
+      MODEL_VERSION: "mobilenetv2-v1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
