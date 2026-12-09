@@ -24,9 +24,9 @@ revisions() {  # newest first
 show_version() {
   local url
   url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
-  printf 'Serving: %s · /health → ' "$(serving)"
-  curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$url/health"
-  echo
+  printf 'Serving: %s · checking /health (first request may include a ~20 s cold start)...\n' "$(serving)"
+  curl -s --max-time 90 -w '  (HTTP %{http_code} in %{time_total} s)\n' \
+    -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$url/health"
 }
 
 if [ "$TARGET" = "--list" ]; then
@@ -39,7 +39,7 @@ fi
 
 start=$(date +%s)
 if [ "$TARGET" = "--latest" ]; then
-  echo "Routing 100% of $SERVICE traffic to the latest revision…"
+  echo "Routing 100% of $SERVICE traffic to the latest revision..."
   gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest --quiet >/dev/null
 else
   if [ -z "$TARGET" ]; then
@@ -48,7 +48,7 @@ else
     [ -n "$TARGET" ] || { echo "No revision older than $current"; exit 1; }
     echo "Currently serving: $current"
   fi
-  echo "Rolling $SERVICE back to $TARGET…"
+  echo "Rolling $SERVICE back to ${TARGET}..."
   gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-revisions "$TARGET=100" --quiet >/dev/null
 fi
 echo "Done in $(( $(date +%s) - start )) s"

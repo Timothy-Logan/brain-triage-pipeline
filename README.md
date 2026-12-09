@@ -44,6 +44,36 @@ Every image is checked before it reaches the model (`backend/app/services/valida
 - **UI:** *Demo & internals → Send bad input* (blank image, CT instead of MRI, or a 16 x 16 thumbnail), then open *Live tasks* or *Monitoring*
 - **API:** `curl -X POST --data-binary @samples/bad_blank.dcm -H "Authorization: Bearer $(gcloud auth print-identity-token)" https://triage-backend-1055320985255.us-central1.run.app/demo/validate` returns `422` with `"problems": ["image is blank or uniform (no usable contrast)"]`
 
+### Load test and live monitoring signal
+
+```bash
+python3 tools/loadtest.py --url https://triage-model-1055320985255.us-central1.run.app --gcloud-auth   # deployed model
+python3 tools/loadtest.py --url http://localhost:8090                                                   # local container
+```
+
+Sends the sample DICOMs to `/predict` at 1, 5, 10 and 20 concurrent users (20 s each) and prints a table of p50/p95 latency, error rate, throughput and whether each level meets the SLO (set with `--slo-p95-ms` and `--slo-error-rate`). Results are saved in [`docs/loadtest/`](docs/loadtest/). While it runs, the *triage-model* service's **Metrics** tab in the Cloud Run console shows request count, p95 latency and instance count live.
+
+First run (2026-12-09, deployed model, 1 instance, placeholder SLO p95 ≤ 2 s and ≤ 1 % errors):
+
+| Concurrent users | Requests | p50 latency | p95 latency | Error rate | Throughput (req/s) | Meets SLO? |
+|---|---|---|---|---|---|---|
+| 1 | 56 | 367 ms | 413 ms | 0.0 % | 2.7 | yes |
+| 5 | 121 | 830 ms | 1031 ms | 0.0 % | 5.8 | yes |
+| 10 | 127 | 1670 ms | 1873 ms | 0.0 % | 5.9 | yes |
+| 20 | 156 | 2898 ms | 2997 ms | 0.0 % | 6.9 | no |
+
+### Versioning and rollback
+
+Every deploy is an immutable Cloud Run **revision**, and every prediction carries a `model_version` (also returned by `/health`). Rolling back is a traffic switch, with no rebuild:
+
+```bash
+tools/rollback.sh triage-model --list      # revisions, * = serving
+tools/rollback.sh triage-model             # roll back to the previous revision (~5 s)
+tools/rollback.sh triage-model --latest    # undo: back to the newest revision
+```
+
+Releasing a new version: `gcloud run services update triage-model --region us-central1 --update-env-vars MODEL_VERSION=<version> --revision-suffix <tag>` (config only), or `gcloud run deploy ... --revision-suffix <tag>` for a new image. Tested 2026-12-09: `v1-1` (mobilenetv2-v1.1) → `00011-k5p` (mobilenetv2-v1) in 6 s, and back in 5 s. The first request after a switch can take ~20-50 s if that revision has scaled to zero (cold start).
+
 ---
 
 ## Table of contents
