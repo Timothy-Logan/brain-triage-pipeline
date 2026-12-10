@@ -25,8 +25,20 @@ show_version() {
   local url
   url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
   printf 'Serving: %s · checking /health (first request may include a ~20 s cold start)...\n' "$(serving)"
-  curl -s --max-time 90 -w '  (HTTP %{http_code} in %{time_total} s)\n' \
-    -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$url/health"
+  local token t0 out code
+  token=$(gcloud auth print-identity-token)
+  t0=$(date +%s)
+  for attempt in 1 2 3 4 5 6; do
+    out=$(curl -s --max-time 60 -w '\n%{http_code}' -H "Authorization: Bearer $token" "$url/health" || true)
+    code=$(printf '%s' "$out" | tail -n1)
+    if [ "$code" = "200" ]; then
+      printf '%s  (ready after %s s)\n' "$(printf '%s' "$out" | sed '$d')" "$(( $(date +%s) - t0 ))"
+      return 0
+    fi
+    echo "  container still starting (HTTP $code), retrying..."
+    sleep 5
+  done
+  echo "  /health not ready after $(( $(date +%s) - t0 )) s"
 }
 
 if [ "$TARGET" = "--list" ]; then
