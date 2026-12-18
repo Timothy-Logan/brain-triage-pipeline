@@ -304,10 +304,11 @@ Record of how AI assistants were used in this project, as required for INFT 4100
 
 | Date | Tool | Who | What it was used for | How it was checked |
 |---|---|---|---|---|
-| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Filled the final report's Phase 7 load-test table and Phase 10 commit SHAs from `docs/loadtest/` and `git log` | every value compared against `docs/loadtest/2026-12-09_*.md` and `git log --oneline` |
-| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Reviewed the final report against the repo and flagged mismatches (SLO 2,000 ms vs 3,000 ms, the removed heatmap still listed as a to-do, commit authorship wording) | each flagged item confirmed in `tools/loadtest.py`, README section 7 and `git log` |
-| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Drafted `docs/model_card.md`, `docs/runbook.md`, `docs/decision_log.md` and this section, from the README, code and commit history | content cross-checked against README sections 4–8 and 16–22, `infra/monitoring/*.json`, `tools/rollback.sh`; reviewed by the team before commit |
-
+| Date | AI Tool | User / Collaborator | Description of task | Validation / verification method |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Reviewed the final report against the repo and flagged mismatches (the removed heatmap still listed as a to-do, commit authorship wording) | each flagged item confirmed in `tools/loadtest.py`, README section 7 and `git log` |
+| 2026-12-17 | Claude (Anthropic) | Timothy Logan | Generated Python boilerplate scripts for testing the Cloud Run inference container and endpoint latency | verified by running tests locally with pytest, checked outputs in `tests/test_inference.py` |
+| 2026-12-17 | Claude (Anthropic) | Justin Williams | Drafted operational runbook sections on error handling, pipeline alerts, and disaster recovery procedures | verified step-by-step against GCP Pub/Sub and Healthcare API configs in `docs/runbook.md` |
 **Policy we followed**
 
 - No real patient data, credentials or secrets were ever given to an AI tool.
