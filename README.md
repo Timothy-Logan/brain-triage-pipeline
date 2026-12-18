@@ -86,21 +86,22 @@ Releasing a new version: `gcloud run services update triage-model --region us-ce
 6. [The model](#6-the-model)
 7. [Explainability: tested and removed](#7-explainability-tested-and-removed)
 8. [Urgency scoring](#8-urgency-scoring)
-9. [AI report and HL7 messaging](#9-ai-report-and-hl7-messaging)
-10. [Radiologist workflow and feedback loop](#10-radiologist-workflow-and-feedback-loop)
-11. [User interface](#11-user-interface)
-12. [Running the class demo](#12-running-the-class-demo)
-13. [Database](#13-database)
-14. [API reference](#14-api-reference)
-15. [Monitoring and operations](#15-monitoring-and-operations)
-16. [Security and privacy](#16-security-and-privacy)
-17. [Cost](#17-cost)
-18. [Results](#18-results)
-19. [Limitations and ethics](#19-limitations-and-ethics)
-20. [Challenges and lessons learned](#20-challenges-and-lessons-learned)
-21. [Future work](#21-future-work)
-22. [Developer guide](#22-developer-guide)
-23. [Repository layout](#23-repository-layout)
+9. [AI-use log](#9-ai-use-log)
+10. [AI report and HL7 messaging](#10-ai-report-and-hl7-messaging)
+11. [Radiologist workflow and feedback loop](#11-radiologist-workflow-and-feedback-loop)
+12. [User interface](#12-user-interface)
+13. [Running the class demo](#13-running-the-class-demo)
+14. [Database](#14-database)
+15. [API reference](#15-api-reference)
+16. [Monitoring and operations](#16-monitoring-and-operations)
+17. [Security and privacy](#17-security-and-privacy)
+18. [Cost](#18-cost)
+19. [Results](#19-results)
+20. [Limitations and ethics](#20-limitations-and-ethics)
+21. [Challenges and lessons learned](#21-challenges-and-lessons-learned)
+22. [Future work](#22-future-work)
+23. [Developer guide](#23-developer-guide)
+24. [Repository layout](#24-repository-layout)
 
 ---
 
@@ -191,10 +192,10 @@ All resources live in GCP project `brain-mri-triage-dc26`, region `us-central1`.
 | Secrets | Secret Manager `database-url` | DB connection string |
 | Images | Artifact Registry `triage-images`, `cloud-run-source-deploy` | container images |
 | Scheduler | Cloud Scheduler `purge-expired-images` | daily 03:00 America/Toronto |
-| Monitoring | 2 uptime checks, 2 alert policies, email channel | see section 15 |
+| Monitoring | 2 uptime checks, 2 alert policies, email channel | see section 16 |
 | Budget | Billing budget `brain-mri-triage-budget` | CA$5, alerts at 50 / 90 / 100 % |
 
-Service URLs (all private; see section 22 for access):
+Service URLs (all private; see section 23 for access):
 
 - Backend: `https://triage-backend-1055320985255.us-central1.run.app`
 - Model: `https://triage-model-1055320985255.us-central1.run.app`
@@ -265,7 +266,7 @@ We built and tested an **AI heatmap** to show which parts of each scan drove the
 
 **Finding: shortcut learning.** The Kaggle dataset was assembled from several sources, and each tumor class mostly comes from different hospitals and scanners. The model appears to rely partly on source-specific cues (head framing, skull outline, contrast) rather than only on the tumor. Its 91 % test accuracy therefore likely **overstates** how it would perform on scans from a new hospital.
 
-A heatmap that often points away from the tumor would mislead radiologists, so the feature was removed. The finding is a key reason the system keeps every study under radiologist review and measures the model against radiologist sign-offs (section 10). Fixes are listed in section 21.
+A heatmap that often points away from the tumor would mislead radiologists, so the feature was removed. The finding is a key reason the system keeps every study under radiologist review and measures the model against radiologist sign-offs (section 11). Fixes are listed in section 22.
 
 ## 8. Urgency scoring
 
@@ -295,7 +296,30 @@ Example: probabilities glioma 0.10, meningioma 0.78, pituitary 0.07, no tumor 0.
 
 Using probabilities instead of only the top label means a scan that is 40 % glioma still ranks above one that is 99 % no tumor.
 
-## 9. AI report and HL7 messaging
+## 9. AI-use log
+
+Record of how AI assistants were used in this project, as required for INFT 41000. AI output was treated as a draft: every number, file name and commit SHA was checked against the repository before it was submitted, and the team is responsible for all submitted work.
+
+**What the product's own AI is** is covered elsewhere (the MobileNetV2 classifier, sections 6–8). This log covers AI tools used to *build and document* the project.
+
+| Date | Tool | Who | What it was used for | How it was checked |
+|---|---|---|---|---|
+| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Filled the final report's Phase 7 load-test table and Phase 10 commit SHAs from `docs/loadtest/` and `git log` | every value compared against `docs/loadtest/2026-12-09_*.md` and `git log --oneline` |
+| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Reviewed the final report against the repo and flagged mismatches (SLO 2,000 ms vs 3,000 ms, the removed heatmap still listed as a to-do, security and Pub/Sub statements, commit authorship wording) | each flagged item confirmed in `tools/loadtest.py`, README sections 7 and 17, and `git log` |
+| 2026-12-17 | Claude (Anthropic) | Khalfani Norman | Drafted `docs/model_card.md`, `docs/runbook.md`, `docs/decision_log.md` and this section, from the README, code and commit history | content cross-checked against README sections 4–8 and 16–22, `infra/monitoring/*.json`, `tools/rollback.sh`; reviewed by the team before commit |
+| 2026-11-14 to 2026-12-09 | Not recorded | Timothy Logan | Backend, pipeline, Healthcare API and Pub/Sub ingest, model service, Cloud Run deployment, tests, load test and rollback tooling (17 commits) | AI use during this work was not logged at the time and could not be recalled for this log |
+| 2026-12-05 to 2026-12-06 | Not recorded | Justin Williams | Training notebook (`Notebook/finalproject_INFT410000.ipynb`), trained model file, Streamlit frontend (`Frontend/`) (4 commits) | AI use during this work was not logged at the time and could not be recalled for this log |
+
+**Gap noted:** this log was started near the end of the project, so some AI use wasn't recorded as it happened. For future work the team will add entries when a tool is used, not afterwards.
+
+**Policy we followed**
+
+- No real patient data, credentials or secrets were ever given to an AI tool.
+- AI-generated text or code was reviewed by a team member before being committed or submitted.
+- Facts (metrics, SHAs, file paths) come from the repository, not from the AI.
+
+
+## 10. AI report and HL7 messaging
 
 Code: [`backend/app/services/report.py`](backend/app/services/report.py)
 
@@ -329,7 +353,7 @@ OBX|4|ST|URGENCYLVL^Urgency Level||high||||||F
 
 The **accession number** links the order, the image and the result; the **ZDS** segment carries the DICOM Study Instance UID (a common convention for linking HL7 to imaging). Free text is escaped per HL7 rules (`\F\`, `\S\`, `\.br\` for line breaks). A failed ORU send is logged but never blocks the worklist.
 
-## 10. Radiologist workflow and feedback loop
+## 11. Radiologist workflow and feedback loop
 
 The worklist (`/worklist`) is sorted by urgency score, then wait time. Each item moves through:
 
@@ -353,7 +377,7 @@ pending ──claim──▶ in_review ──complete (sign-off)──▶ comple
 
 In a real deployment this is how a hospital would monitor a model after go-live: performance against its own radiologists on its own patients, which can drift from the original test set.
 
-## 11. User interface
+## 12. User interface
 
 Streamlit app ([`Frontend/`](Frontend/)), five pages in the sidebar. All data comes from the backend API through [`Frontend/data.py`](Frontend/data.py).
 
@@ -377,11 +401,11 @@ Clearly labelled as a demo-only view; a real clinical system would never expose 
 - **Database:** row counts and the latest 5 rows of every table (image bytes hidden)
 - **Study inspector:** the raw DICOM header (every tag) and the HL7 order and result side by side for any study
 
-## 12. Running the class demo
+## 13. Running the class demo
 
 **Before class (5 minutes ahead)**
 
-1. Open the UI (section 22: `gcloud run services proxy triage-ui --region us-central1 --port 8501`, then http://localhost:8501)
+1. Open the UI (section 23: `gcloud run services proxy triage-ui --region us-central1 --port 8501`, then http://localhost:8501)
 2. **Demo & internals → Wake model.** Services scale to zero when idle; the first model call after a while takes ~40 s
 3. **Reset demo** for a clean slate (also resets timing averages)
 
@@ -397,7 +421,7 @@ Clearly labelled as a demo-only view; a real clinical system would never expose 
 8. **Demo & internals → Study inspector:** the raw DICOM tags and the HL7 order → result pair
 9. If the model gets one wrong (glioma vs meningioma is the usual one), use it: this is exactly why the radiologist review and feedback loop exist
 
-## 13. Database
+## 14. Database
 
 PostgreSQL 15 on the `triage-db` VM, schema managed with Alembic ([`backend/migrations/`](backend/migrations/)).
 
@@ -411,7 +435,7 @@ PostgreSQL 15 on the `triage-db` VM, schema managed with Alembic ([`backend/migr
 
 `inferences`, `reports` and `worklist` reference `studies` with cascading deletes. Images are purged from Postgres after 24 h by a daily job; metadata, results and sign-offs are kept.
 
-## 14. API reference
+## 15. API reference
 
 Backend: FastAPI. Interactive docs at `/docs` (via `gcloud run services proxy triage-backend --region us-central1`, then http://localhost:8080/docs). Every request needs a Google identity token.
 
@@ -456,7 +480,7 @@ Backend: FastAPI. Interactive docs at `/docs` (via `gcloud run services proxy tr
 | GET | `/demo/studies/{id}/dicom-tags` | DICOM header |
 | GET | `/demo/studies/{id}/hl7` | HL7 order and result for a study |
 
-## 15. Monitoring and operations
+## 16. Monitoring and operations
 
 | What | How | Alert |
 |---|---|---|
@@ -469,7 +493,7 @@ Backend: FastAPI. Interactive docs at `/docs` (via `gcloud run services proxy tr
 
 Alert policy definitions are version-controlled in [`infra/monitoring/`](infra/monitoring/). Logs: `gcloud run services logs read triage-backend --region us-central1`.
 
-## 16. Security and privacy
+## 17. Security and privacy
 
 - **No public endpoints.** All three Cloud Run services require Google IAM authentication (`--no-allow-unauthenticated`). Only specific identities have `roles/run.invoker`
 - **Least-privilege service accounts**
@@ -488,7 +512,7 @@ Alert policy definitions are version-controlled in [`infra/monitoring/`](infra/m
 
 The *Demo & internals* page deliberately exposes database rows and message contents for teaching. In a production clinical system that view would be removed, and the UI would use real sign-in (e.g. hospital SSO) instead of a typed name, plus audit logging.
 
-## 17. Cost
+## 18. Cost
 
 Designed to run inside Google Cloud's free tier:
 
@@ -502,7 +526,7 @@ Designed to run inside Google Cloud's free tier:
 
 Avoided on purpose: GKE (cluster fee), Cloud SQL (bills 24/7), GPUs. Expected cost at class-demo volume: **under $1/month**, with a $5 budget alert as a safety net. The trade-off is a ~40 s cold start for the model after it has been idle.
 
-## 18. Results
+## 19. Results
 
 - **Model:** 91.2 % accuracy on the 1,600-image held-out test set
 - **End-to-end pipeline:** verified fully automatic (upload → Healthcare API → Pub/Sub → backend → model → report → HL7 ORU → worklist) with no manual steps. Initial validation run: 10 of 10 test studies classified correctly and ordered correctly by urgency
@@ -512,7 +536,7 @@ Avoided on purpose: GKE (cluster fee), Cloud SQL (bills 24/7), GPUs. Expected co
 
 Live numbers for any demo session appear on the *Demo & internals* scoreboard and the *Model decisions & statistics* page.
 
-## 19. Limitations and ethics
+## 20. Limitations and ethics
 
 - **Not validated for clinical use.** Trained and tested on one public dataset of single 2D JPG slices, not full 3D clinical MRI series from real scanners
 - **Overconfidence.** The model frequently reports ~100 % confidence, even when wrong, so confidence alone should not be trusted. The low-confidence bump in urgency scoring rarely triggers for this reason
@@ -524,7 +548,7 @@ Live numbers for any demo session appear on the *Demo & internals* scoreboard an
 - **Human in the loop.** The system only reorders the queue and drafts a preliminary report; every study is still read and signed off by a radiologist, and the report carries an explicit not-a-diagnosis disclaimer
 - **Regulatory.** A real deployment would be a medical device (Health Canada / FDA) requiring clinical validation, PHIPA/HIPAA-compliant data handling, and ongoing post-market monitoring (which the feedback loop is a starting point for)
 
-## 20. Challenges and lessons learned
+## 21. Challenges and lessons learned
 
 | Problem | Cause | Fix |
 |---|---|---|
@@ -539,7 +563,7 @@ Live numbers for any demo session appear on the *Demo & internals* scoreboard an
 | **Heatmap pointed at the skull, not the tumor** | the model learned dataset shortcuts (see section 7) | removed the heatmap from the product and documented the finding |
 | Late-arriving model and UI from teammates | parallel development | a fixed REST contract (`/predict` in, JSON out; `data.py` hooks in the UI) meant each part plugged in without rework |
 
-## 21. Future work
+## 22. Future work
 
 Planned as a capstone extension:
 
@@ -550,7 +574,7 @@ Planned as a capstone extension:
 - **Retraining from feedback:** use radiologist sign-offs to monitor drift and retrain
 - **Production hardening:** real sign-in (SSO) and audit log, CI/CD with GitHub Actions, Pub/Sub dead-letter topic, STAT notifications to on-call radiologists
 
-## 22. Developer guide
+## 23. Developer guide
 
 ### Access for teammates
 
@@ -609,7 +633,7 @@ backend/.venv/bin/python tools/seed.py data/Testing --limit 5 --start 1000
 
 Use a new `--start` each run to avoid duplicate accession numbers.
 
-## 23. Repository layout
+## 24. Repository layout
 
 ```
 backend/                      FastAPI service (Cloud Run: triage-backend)
@@ -637,4 +661,6 @@ Frontend/                     Streamlit UI (Cloud Run: triage-ui)
 Notebook/                     model training notebook (Colab)
 tools/seed.py                 CLI: Kaggle JPG → DICOM + HL7 ORM → Healthcare API
 infra/monitoring/             Cloud Monitoring alert policy definitions
+docs/                         final report PDF, model card, runbook, decision log
+  loadtest/                   Cloud Run load-test results
 ```
