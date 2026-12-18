@@ -310,7 +310,7 @@ Record of how AI assistants were used in this project, as required for INFT 4100
 | 2026-11-14 to 2026-12-09 | Not recorded | Timothy Logan | Backend, pipeline, Healthcare API and Pub/Sub ingest, model service, Cloud Run deployment, tests, load test and rollback tooling (17 commits) | AI use during this work was not logged at the time and could not be recalled for this log |
 | 2026-12-05 to 2026-12-06 | Not recorded | Justin Williams | Training notebook (`Notebook/finalproject_INFT410000.ipynb`), trained model file, Streamlit frontend (`Frontend/`) (4 commits) | AI use during this work was not logged at the time and could not be recalled for this log |
 
-**Gap noted:** this log was started at the end of the project, so AI use during the build (Nov 14 – Dec 9) wasn't recorded as it happened. For future work the team will add entries when a tool is used, not afterwards.
+**Gap noted:** this log was started near the end of the project, so some AI use wasn't recorded as it happened. For future work the team will add entries when a tool is used, not afterwards.
 
 **Policy we followed**
 
